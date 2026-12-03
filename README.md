@@ -41,10 +41,10 @@ Deployment
 
 Limitations 
 
-Future improvements
--Weekly total 
--Graph 
--Comparisons for each week 
+Future improvements 
+Weekly total 
+Graph 
+Comparisons for each week 
 
 Maintenance 
 -	Testing: Run automated test using pytest before any changes have been made to keep application running 
