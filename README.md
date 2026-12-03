@@ -42,12 +42,12 @@ Deployment
 Limitations 
 
 Future improvements
-Weekly total 
-Graph 
-Comparisons for each week 
+-Weekly total 
+-Graph 
+-Comparisons for each week 
 
 Maintenance 
--	Testing: Rin automated test using pytest before any changes have been made to keep application running 
+-	Testing: Run automated test using pytest before any changes have been made to keep application running 
 -	Dependences: Periodically update python and libraires to maintain combability and security 
 -	Data backups: Regularly back up data to prevent data loss 
 -	Bug fixes: Monitor user feedback and resolve any errors 
