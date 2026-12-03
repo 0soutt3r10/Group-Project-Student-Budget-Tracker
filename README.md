@@ -18,9 +18,8 @@ Installation instructions
 
 Running the application 
 
-How to use the application 
-Start the application 
-Select an option from the main menu by typing a number which corresponds with the menu:
+How to use the application: 
+Start the application and select an option from the main menu by typing a number which corresponds with the menu:
 
 1.	Add an expense 
 2.	View 
