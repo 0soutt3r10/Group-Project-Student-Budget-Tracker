@@ -7,10 +7,6 @@ Original file is located at
     https://colab.research.google.com/drive/1JG6NAoCgNoVdCSML98QcsGdPxVEmNq5r
 """
 
-from datetime import datetime
-import streamlit as st
-
-
 import streamlit as st
 from datetime import datetime, date
 
@@ -75,7 +71,13 @@ class StudentBudget():
       self.percentages[new_category] = 0.0
       self.recalculate_budgets()
 
-st.set_page_config(page_title="Student Budget & Expense Tracker", page_icon="🎓", layout="wide")
+def rerun():
+  if hasattr(st, "rerun"):
+    st.rerun()
+  elif hasattr(st, "experimental_rerun"):
+    st.experimental_rerun()
+
+st.set_page_config(page_title="Student Budget & Expense Tracker", layout="wide")
 
 if "expenses" not in st.session_state:
   st.session_state.expenses = []
@@ -88,7 +90,7 @@ account = st.session_state.account
 expenses = st.session_state.expenses
 
 if not st.session_state.setup_done:
-  st.title("🎓 Student Budget Setup")
+  st.title("Student Budget Setup")
   st.write("Set your starting balance, reserve any fixed rent, and split your remaining living money.")
 
   col1, col2, col3 = st.columns(3)
@@ -137,14 +139,21 @@ if not st.session_state.setup_done:
       st.warning("Enter at least one category above.")
       valid_custom = False
     else:
-      split_type = st.radio("Split method:", ["Automatic equal split", "Custom percentages"], horizontal=True)
+      split_type = st.radio("Split method:", ["Automatic equal split", "Custom percentages"])
       if split_type == "Custom percentages":
         st.write("Assign percentages (must add up to **100%**):")
         cols = st.columns(min(len(custom_cats), 4))
         total_pct = 0.0
         for i, cat in enumerate(custom_cats):
           with cols[i % len(cols)]:
-            pct = st.number_input(f"{cat} (%)", min_value=0.0, max_value=100.0, value=round(100.0 / len(custom_cats), 1), step=5.0, key=f"pct_{cat}")
+            pct = st.number_input(
+              f"{cat} (%)",
+              min_value=0.0,
+              max_value=100.0,
+              value=round(100.0 / len(custom_cats), 1),
+              step=5.0,
+              key=f"pct_{cat}"
+            )
             custom_pcts[cat] = pct / 100.0
             total_pct += pct
 
@@ -155,7 +164,7 @@ if not st.session_state.setup_done:
           st.error(f"Total allocated: {total_pct:g}% — adjust percentages to equal exactly 100%.")
           valid_custom = False
 
-  if st.button("Complete Setup", type="primary", disabled=not valid_custom):
+  if st.button("Complete Setup", disabled=not valid_custom):
     account.weeks = weeks
     account.add_funds(starting_money)
     account.set_rent(total_rent)
@@ -167,10 +176,10 @@ if not st.session_state.setup_done:
       account.setup_categories(custom_cats)
 
     st.session_state.setup_done = True
-    st.rerun()
+    rerun()
 
 else:
-  st.title("🎓 Student Expense & Budget Tracker")
+  st.title("Student Expense & Budget Tracker")
 
   category_spent = {}
   total_spent = 0.0
@@ -185,7 +194,7 @@ else:
   m1.metric("Total Balance", f"£{account.balance:.2f}")
   m2.metric("Rent Reserved", f"£{account.rent_reserved:.2f}")
   m3.metric("Living Budget", f"£{living_balance:.2f}", f"£{living_balance / account.weeks:.2f}/week")
-  m4.metric("Remaining Living Money", f"£{remaining_living:.2f}", f"-£{total_spent:.2f} spent", delta_color="normal")
+  m4.metric("Remaining Living Money", f"£{remaining_living:.2f}", f"-£{total_spent:.2f} spent")
 
   with st.sidebar:
     st.header("Account Actions")
@@ -194,8 +203,135 @@ else:
       if st.form_submit_button("Deposit & Auto-Budget"):
         account.add_funds(deposit)
         st.success(f"Added £{deposit:.2f} to living budget!")
-        st.rerun()
+        rerun()
 
-    st.divider()
+    st.markdown("---")
     if st.button("Reset Budget & Restart Setup"):
-      st.session_
+      for key in list(st.session_state.keys()):
+        del st.session_state[key]
+      rerun()
+
+  tab1, tab2, tab3 = st.tabs(["Budget & Weekly Allowances", "Add Expense", "View, Edit & Delete Expenses"])
+
+  with tab1:
+    st.subheader(f"Budget Breakdown ({account.weeks:g} weeks)")
+    for category, budgeted in account.category_budgets.items():
+      spent = category_spent.get(category, 0.0)
+      remaining = budgeted - spent
+      weekly = account.get_weekly_budget(category)
+      pct = account.percentages.get(category, 0.0) * 100
+
+      c1, c2, c3, c4 = st.columns([2, 1, 1, 1])
+      c1.markdown(f"**{category}** ({pct:g}%)")
+      c2.write(f"Weekly: **£{weekly:.2f}/wk**")
+      c3.write(f"Spent: **£{spent:.2f}** / £{budgeted:.2f}")
+      c4.write(f"Remaining: **£{remaining:.2f}**")
+
+      if budgeted > 0:
+        ratio = min(spent / budgeted, 1.0)
+      else:
+        ratio = 1.0 if spent > 0 else 0.0
+      st.progress(ratio)
+
+      if remaining < 0:
+        st.error(f"Over budget in {category} by £{abs(remaining):.2f}!")
+      elif category == "Emergency Buffer" and spent > 0:
+        st.warning("Emergency Buffer touched — try to keep this untouched unless genuinely needed.")
+
+      st.markdown("---")
+
+  with tab2:
+    st.subheader("Log a New Expense")
+    existing_categories = list(account.category_budgets.keys())
+
+    cat_mode = st.radio("Category option:", ["Use an existing category", "Add a new category"])
+    with st.form("add_expense_form", clear_on_submit=True):
+      amount = st.number_input("Amount (£)", min_value=0.01, value=10.0, step=1.0)
+
+      if cat_mode == "Use an existing category":
+        selected_category = st.selectbox("Category", existing_categories)
+        new_category_name = ""
+      else:
+        selected_category = ""
+        new_category_name = st.text_input("New Category Name")
+
+      exp_date = st.date_input("Date", value=date.today())
+      description = st.text_input("Description", placeholder="e.g., Aldi weekly shop")
+
+      if st.form_submit_button("Add Expense"):
+        if cat_mode == "Add a new category":
+          cleaned_cat = new_category_name.strip().title()
+          if cleaned_cat == "":
+            st.error("Category name cannot be empty.")
+          elif cleaned_cat == "Rent" and account.rent_reserved > 0:
+            st.error("Rent is already accounted for separately.")
+          else:
+            account.add_custom_category(cleaned_cat)
+            st.session_state.expenses.append(Expenses(amount, cleaned_cat, exp_date.strftime("%d/%m/%y"), description))
+            st.success(f"Added £{amount:.2f} under '{cleaned_cat}'!")
+            rerun()
+        else:
+          st.session_state.expenses.append(Expenses(amount, selected_category, exp_date.strftime("%d/%m/%y"), description))
+          st.success(f"Added £{amount:.2f} under '{selected_category}'!")
+          rerun()
+
+  with tab3:
+    if len(expenses) == 0:
+      st.info("No expenses recorded yet.")
+    else:
+      st.subheader("All Recorded Expenses")
+      table_data = [
+        {
+          "#": i + 1,
+          "Date": exp.date,
+          "Category": exp.category,
+          "Description": exp.description,
+          "Amount (£)": f"£{exp.amount:.2f}"
+        }
+        for i, exp in enumerate(expenses)
+      ]
+      st.dataframe(table_data, use_container_width=True)
+
+      st.subheader("Total Spending per Category")
+      summary_cols = st.columns(min(len(category_spent), 4))
+      for i, (cat, total) in enumerate(category_spent.items()):
+        summary_cols[i % len(summary_cols)].metric(cat, f"£{total:.2f}")
+
+      st.markdown("---")
+      st.subheader("Edit or Delete an Expense")
+      expense_labels = [
+        f"{i + 1}: {exp.category} - £{exp.amount:.2f} - {exp.date} ({exp.description})"
+        for i, exp in enumerate(expenses)
+      ]
+      selected_idx = st.selectbox("Select an expense", range(len(expenses)), format_func=lambda i: expense_labels[i])
+      target_exp = expenses[selected_idx]
+
+      with st.form("edit_expense_form"):
+        edit_amount = st.number_input("Amount (£)", min_value=0.01, value=float(target_exp.amount), step=1.0)
+        all_cats = list(account.category_budgets.keys())
+        current_cat_idx = all_cats.index(target_exp.category) if target_exp.category in all_cats else 0
+        edit_category = st.selectbox("Category", all_cats, index=current_cat_idx)
+
+        try:
+          parsed_date = datetime.strptime(target_exp.date, "%d/%m/%y").date()
+        except ValueError:
+          parsed_date = date.today()
+        edit_date = st.date_input("Date", value=parsed_date)
+        edit_desc = st.text_input("Description", value=target_exp.description)
+
+        col_save, col_del = st.columns(2)
+        save_clicked = col_save.form_submit_button("Save Changes")
+        delete_clicked = col_del.form_submit_button("Delete Expense")
+
+        if save_clicked:
+          target_exp.amount = edit_amount
+          target_exp.category = edit_category
+          target_exp.date = edit_date.strftime("%d/%m/%y")
+          target_exp.description = edit_desc
+          st.success("Expense updated!")
+          rerun()
+
+        if delete_clicked:
+          st.session_state.expenses.pop(selected_idx)
+          st.success("Expense deleted!")
+          rerun()
