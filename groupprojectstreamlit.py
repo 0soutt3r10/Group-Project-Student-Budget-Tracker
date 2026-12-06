@@ -11,196 +11,191 @@ from datetime import datetime
 import streamlit as st
 
 
-class Expenses:
+import streamlit as st
+from datetime import datetime, date
 
+class Expenses():
   def __init__(self, amount, category, date, description):
     self.amount = amount
     self.category = category
     self.date = date
     self.description = description
 
+class StudentBudget():
+  def __init__(self):
+    self.balance = 0.0
+    self.rent_reserved = 0.0
+    self.weeks = 1.0
+    self.percentages = {}
+    self.category_budgets = {}
+
+  def get_living_balance(self):
+    return self.balance - self.rent_reserved
+
+  def set_rent(self, total_rent):
+    self.rent_reserved = total_rent
+    self.recalculate_budgets()
+
+  def setup_uni_template(self):
+    self.percentages = {
+      "Food Shop": 0.45,
+      "Activities/Going out": 0.30,
+      "Utilities": 0.10,
+      "Extras": 0.10,
+      "Emergency Buffer": 0.05
+    }
+    self.recalculate_budgets()
+
+  def setup_categories(self, category_list, custom_percentages=None):
+    self.percentages = {}
+    if custom_percentages is not None:
+      for category, percent in custom_percentages.items():
+        self.percentages[category] = percent
+    else:
+      equal_percent = 1.0 / len(category_list)
+      for category in category_list:
+        self.percentages[category] = equal_percent
+    self.recalculate_budgets()
+
+  def add_funds(self, amount):
+    self.balance += amount
+    self.recalculate_budgets()
+
+  def recalculate_budgets(self):
+    self.category_budgets = {}
+    living_money = self.get_living_balance()
+    for category, percent in self.percentages.items():
+      self.category_budgets[category] = living_money * percent
+
+  def get_weekly_budget(self, category):
+    return self.category_budgets[category] / self.weeks
+
+  def add_custom_category(self, new_category):
+    if new_category not in self.category_budgets:
+      self.percentages[new_category] = 0.0
+      self.recalculate_budgets()
+
+st.set_page_config(page_title="Student Budget & Expense Tracker", page_icon="🎓", layout="wide")
 
 if "expenses" not in st.session_state:
   st.session_state.expenses = []
+if "account" not in st.session_state:
+  st.session_state.account = StudentBudget()
+if "setup_done" not in st.session_state:
+  st.session_state.setup_done = False
 
+account = st.session_state.account
 expenses = st.session_state.expenses
 
-st.title("Expense Tracker")
+if not st.session_state.setup_done:
+  st.title("🎓 Student Budget Setup")
+  st.write("Set your starting balance, reserve any fixed rent, and split your remaining living money.")
 
-menu_choice = st.sidebar.radio(
-    "Choose an option (1-5):",
+  col1, col2, col3 = st.columns(3)
+  with col1:
+    starting_money = st.number_input("Current Balance (£)", min_value=1.0, value=1200.0, step=50.0)
+  with col2:
+    weeks = st.number_input("Weeks to Last (e.g., 12 for term, 4 for month)", min_value=1.0, value=12.0, step=1.0)
+  with col3:
+    total_rent = st.number_input(
+      "Rent to Set Aside (£)",
+      min_value=0.0,
+      max_value=float(starting_money),
+      value=0.0,
+      step=50.0
+    )
+
+  living_preview = starting_money - total_rent
+  st.info(f"**Remaining Living Money after Rent:** £{living_preview:.2f} (£{living_preview / weeks:.2f}/week)")
+
+  budget_mode = st.radio(
+    "How would you like to budget your living money?",
     [
-        "1. Add expense",
-        "2. View expenses",
-        "3. Edit an expense",
-        "4. Delete an expense",
-        "5. Quit",
-    ],
-)
-
-
-def choose_category(expenses_list):
-  categories = []
-  for expense in expenses_list:
-    if expense.category not in categories:
-      categories.append(expense.category)
-
-  if len(categories) == 0:
-    return st.text_input("Category:").strip().title()
-
-  category_choice = st.radio(
-      "Do you want to:", ["1: Add a new category", "2: Use an existing one"]
+      "Recommended Uni Student Budget (Food Shop 45%, Activities/Going out 30%, Utilities 10%, Extras 10%, Emergency Buffer 5%)",
+      "Create my own custom categories"
+    ]
   )
 
-  if category_choice == "1: Add a new category":
-    return st.text_input("New category:").strip().title()
-  else:
-    st.write("Choose a category:")
-    options = [f"{i + 1}: {cat}" for i, cat in enumerate(categories)]
-    selected_cat = st.selectbox("Select category", options)
-    if selected_cat:
-      idx = options.index(selected_cat)
-      return categories[idx]
-    return ""
+  custom_cats = []
+  custom_pcts = {}
+  valid_custom = True
 
-
-if menu_choice == "1. Add expense":
-  st.header("Add a new expense:")
-  with st.form("add_form"):
-    amount_input = st.text_input("Amount: £")
-    category = choose_category(expenses)
-    date = st.text_input(
-        "Enter the date (DD/MM/YY preferably):",
-        value=datetime.now().strftime("%d/%m/%y"),
+  if budget_mode == "Create my own custom categories":
+    raw_cats = st.text_input(
+      "Enter your categories separated by commas",
+      placeholder="e.g., Food Shop, Travel, Books, Going Out"
     )
-    description = st.text_input("Description:")
-
-    submitted = st.form_submit_button("Add Expense")
-    if submitted:
-      try:
-        amount = float(amount_input)
-        if amount <= 0:
-          st.error("Invalid amount.")
-        elif not category:
-          st.error("Category cannot be empty.")
+    for item in raw_cats.split(","):
+      cleaned = item.strip().title()
+      if cleaned != "" and cleaned not in custom_cats:
+        if cleaned == "Rent" and total_rent > 0:
+          st.warning("'Rent' is already accounted for separately and was skipped.")
         else:
-          expense = Expenses(amount, category, date, description)
-          expenses.append(expense)
-          st.success("Expense added successfully!")
-          st.write(f"Amount: £{expense.amount:.2f}")
-          st.write(f"Category: {expense.category}")
-          st.write(f"Date: {expense.date}")
-          st.write(f"Description: {expense.description}")
-      except ValueError:
-        st.error("Invalid amount.")
+          custom_cats.append(cleaned)
 
-elif menu_choice == "2. View expenses":
-  if len(expenses) == 0:
-    st.write("No expenses yet.")
-  else:
-    category_totalspent = {}
-    overall_totalspent = 0
+    if len(custom_cats) == 0:
+      st.warning("Enter at least one category above.")
+      valid_custom = False
+    else:
+      split_type = st.radio("Split method:", ["Automatic equal split", "Custom percentages"], horizontal=True)
+      if split_type == "Custom percentages":
+        st.write("Assign percentages (must add up to **100%**):")
+        cols = st.columns(min(len(custom_cats), 4))
+        total_pct = 0.0
+        for i, cat in enumerate(custom_cats):
+          with cols[i % len(cols)]:
+            pct = st.number_input(f"{cat} (%)", min_value=0.0, max_value=100.0, value=round(100.0 / len(custom_cats), 1), step=5.0, key=f"pct_{cat}")
+            custom_pcts[cat] = pct / 100.0
+            total_pct += pct
 
-    st.write("Expenses:")
-    for expense in expenses:
-      st.write(f"Amount: £{expense.amount:.2f}")
-      st.write(f"Category: {expense.category}")
-      st.write(f"Date: {expense.date}")
-      st.write(f"Description: {expense.description}")
-      st.write("---")
-
-      if expense.category in category_totalspent:
-        category_totalspent[expense.category] += expense.amount
-      else:
-        category_totalspent[expense.category] = expense.amount
-      overall_totalspent += expense.amount
-
-    st.write("Total spending per category:")
-    for category, total in category_totalspent.items():
-      st.write(f"{category}: £{total:.2f}")
-
-    st.write(f"Overall total: £{overall_totalspent:.2f}")
-
-elif menu_choice == "3. Edit an expense":
-  if len(expenses) == 0:
-    st.write("No expenses yet.")
-  else:
-    st.write("What expense do you want to edit?")
-    options = [
-        f"{i + 1}: {e.category} - £{e.amount:.2f} - {e.date} ({e.description})"
-        for i, e in enumerate(expenses)
-    ]
-    selected_option = st.selectbox("Select expense", options)
-    choice_num = options.index(selected_option)
-    expense = expenses[choice_num]
-
-    st.write("What would you like to edit?")
-    field_choice = st.radio(
-        "Select field", ["1. Amount", "2. Category", "3. Date", "4. Description"]
-    )
-
-    if field_choice == "1. Amount":
-      new_amount_str = st.text_input("New amount: £", value=str(expense.amount))
-      if st.button("Update Amount"):
-        try:
-          new_amount = float(new_amount_str)
-          if new_amount <= 0:
-            st.error("Invalid amount.")
-          else:
-            expense.amount = new_amount
-            st.success("Expense updated successfully!")
-            st.write(f"Amount: £{expense.amount:.2f}")
-            st.write(f"Category: {expense.category}")
-            st.write(f"Date: {expense.date}")
-            st.write(f"Description: {expense.description}")
-        except ValueError:
-          st.error("Invalid amount.")
-    elif field_choice == "2. Category":
-      new_cat = st.text_input("New category:", value=expense.category).strip().title()
-      if st.button("Update Category"):
-        if new_cat:
-          expense.category = new_cat
-          st.success("Expense updated successfully!")
-          st.write(f"Amount: £{expense.amount:.2f}")
-          st.write(f"Category: {expense.category}")
-          st.write(f"Date: {expense.date}")
-          st.write(f"Description: {expense.description}")
+        total_pct = round(total_pct, 2)
+        if total_pct == 100.0:
+          st.success(f"Total allocated: {total_pct:g}%")
         else:
-          st.error("Category cannot be empty.")
-    elif field_choice == "3. Date":
-      new_date = st.text_input("Enter the new date (DD/MM/YY preferably):", value=expense.date)
-      if st.button("Update Date"):
-        expense.date = new_date
-        st.success("Expense updated successfully!")
-        st.write(f"Amount: £{expense.amount:.2f}")
-        st.write(f"Category: {expense.category}")
-        st.write(f"Date: {expense.date}")
-        st.write(f"Description: {expense.description}")
-    elif field_choice == "4. Description":
-      new_desc = st.text_input("New description:", value=expense.description)
-      if st.button("Update Description"):
-        expense.description = new_desc
-        st.success("Expense updated successfully!")
-        st.write(f"Amount: £{expense.amount:.2f}")
-        st.write(f"Category: {expense.category}")
-        st.write(f"Date: {expense.date}")
-        st.write(f"Description: {expense.description}")
+          st.error(f"Total allocated: {total_pct:g}% — adjust percentages to equal exactly 100%.")
+          valid_custom = False
 
-elif menu_choice == "4. Delete an expense":
-  if len(expenses) == 0:
-    st.write("No expenses yet.")
-  else:
-    st.write("Select an expense to delete:")
-    options = [
-        f"{i + 1}: {e.category} - £{e.amount:.2f} - {e.date} ({e.description})"
-        for i, e in enumerate(expenses)
-    ]
-    selected_option = st.selectbox("Select expense to delete", options)
-    choice_num = options.index(selected_option)
+  if st.button("Complete Setup", type="primary", disabled=not valid_custom):
+    account.weeks = weeks
+    account.add_funds(starting_money)
+    account.set_rent(total_rent)
+    if budget_mode.startswith("Recommended"):
+      account.setup_uni_template()
+    elif custom_pcts:
+      account.setup_categories(custom_cats, custom_pcts)
+    else:
+      account.setup_categories(custom_cats)
 
-    if st.button("Delete"):
-      expenses.pop(choice_num)
-      st.success("Expense deleted successfully!")
+    st.session_state.setup_done = True
+    st.rerun()
 
-elif menu_choice == "5. Quit":
-  st.write("Exited.")
+else:
+  st.title("🎓 Student Expense & Budget Tracker")
+
+  category_spent = {}
+  total_spent = 0.0
+  for exp in expenses:
+    category_spent[exp.category] = category_spent.get(exp.category, 0.0) + exp.amount
+    total_spent += exp.amount
+
+  living_balance = account.get_living_balance()
+  remaining_living = living_balance - total_spent
+
+  m1, m2, m3, m4 = st.columns(4)
+  m1.metric("Total Balance", f"£{account.balance:.2f}")
+  m2.metric("Rent Reserved", f"£{account.rent_reserved:.2f}")
+  m3.metric("Living Budget", f"£{living_balance:.2f}", f"£{living_balance / account.weeks:.2f}/week")
+  m4.metric("Remaining Living Money", f"£{remaining_living:.2f}", f"-£{total_spent:.2f} spent", delta_color="normal")
+
+  with st.sidebar:
+    st.header("Account Actions")
+    with st.form("add_funds_form", clear_on_submit=True):
+      deposit = st.number_input("Add Extra Money (£)", min_value=0.01, value=50.0, step=10.0)
+      if st.form_submit_button("Deposit & Auto-Budget"):
+        account.add_funds(deposit)
+        st.success(f"Added £{deposit:.2f} to living budget!")
+        st.rerun()
+
+    st.divider()
+    if st.button("Reset Budget & Restart Setup"):
+      st.session_
