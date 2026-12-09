@@ -21,7 +21,7 @@ class StudentBudget():
   def __init__(self):
     self.balance = 0.0
     self.rent_reserved = 0.0
-    self.weeks = 1.0
+    self.weeks = 1
     self.percentages = {}
     self.category_budgets = {}
 
@@ -95,7 +95,7 @@ if not st.session_state.setup_done:
 
   col1, col2, col3 = st.columns(3)
   with col1:
-    starting_money = st.number_input("Current Balance (£)", min_value=1.0, value=1200.0, step=50.0)
+    starting_money = st.number_input("Current Balance (£)", min_value=1.0, value=1.0, step=50.0)
   with col2:
     weeks = st.number_input("Weeks to Last (e.g., 12 for term, 4 for month)", min_value=1.0, value=12.0, step=1.0)
   with col3:
@@ -108,7 +108,7 @@ if not st.session_state.setup_done:
     )
 
   living_preview = starting_money - total_rent
-  st.info(f"**Remaining Living Money after Rent:** £{living_preview:.2f} (£{living_preview / weeks:.2f}/week)")
+  st.info(f"**Remaining Living Money after Rent:** £{living_preview:.2f} (£{living_preview / weeks}/week)")
 
   budget_mode = st.radio(
     "How would you like to budget your living money?",
