@@ -95,9 +95,9 @@ if not st.session_state.setup_done:
 
   col1, col2, col3 = st.columns(3)
   with col1:
-    starting_money = st.number_input("Current Balance (£)", min_value=1.0, value=1.0, step=50.0)
+    starting_money = st.number_input("Current Balance (£)", min_value=1.0, value=500.0, step=50.0)
   with col2:
-    weeks = st.number_input("Weeks to Last (e.g., 12 for term, 4 for month)", min_value=1.0, value=12.0, step=1.0)
+    weeks = st.number_input("Weeks to Last (e.g., 12 for term, 4 for month)", min_value=1, value=12, step=1)
   with col3:
     total_rent = st.number_input(
       "Rent to Set Aside (£)",
@@ -108,7 +108,7 @@ if not st.session_state.setup_done:
     )
 
   living_preview = starting_money - total_rent
-  st.info(f"**Remaining Living Money after Rent:** £{living_preview:.2f} (£{living_preview / weeks}/week)")
+  st.info(f"**Remaining Living Money after Rent:** £{living_preview:.2f} (£{living_preview / weeks:.2f}/week)")
 
   budget_mode = st.radio(
     "How would you like to budget your living money?",
