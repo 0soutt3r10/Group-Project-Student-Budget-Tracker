@@ -43,7 +43,7 @@ For weekly budget calculator
 7.	If you created your own, select your own categories
 8.	Once done click complete set up
 9.	This would give all your expenses 
-10.	If more mioeny added click on the burger menu and add the extra funds 
+10.	If more money added click on the burger menu and add the extra funds 
 Project files 
 File	Purpose
 groupprojectstreamlit.py	Main Streamlit application and menu
