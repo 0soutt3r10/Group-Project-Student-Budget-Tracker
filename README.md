@@ -62,9 +62,9 @@ Future improvements
 -Weekly total: this would show how much was spent each week
 -Graph: this shows a visual of spending by category and over time 
 -Comparisons for each week: this shows a comparison from one week to another 
-
+-Link 2 software together 
 Maintenance 
--	Testing: Rin automated test using pytest before any changes have been made to keep application running 
+-	Testing: Run automated test using pytest before any changes have been made to keep application running 
 -	Dependences: Periodically update python and libraires to maintain combability and security 
 -	Data backups: Regularly back up data to prevent data loss 
 -	Bug fixes: Monitor user feedback and resolve any errors 
