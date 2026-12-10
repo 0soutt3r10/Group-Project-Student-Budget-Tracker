@@ -26,18 +26,18 @@ class StudentBudget():
   def __init__(self):
     self.balance = 0.0
     self.rent_reserved = 0.0
-    self.weeks = 1.0
+    self.weeks = 1
     self.percentages = {}
     self.category_budgets = {}
 
-  def get_living_balance(self):
+  def get_living_balance(self): #code reusability, just because the living balance is needed for a lot of things
     return self.balance - self.rent_reserved
 
   def set_rent(self, total_rent):
     self.rent_reserved = total_rent
     self.recalculate_budgets()
 
-  def recommended_budget_template(self):
+  def recommended_budget_template(self): #all the recommended categories, and the percentage of money allocated to each i.e food shop has 45% of the budget
     self.percentages = {
       "Food Shop": 0.45,
       "Activities/Going out": 0.30,
@@ -47,7 +47,7 @@ class StudentBudget():
     }
     self.recalculate_budgets()
 
-  def setup_categories(self, category_list, custom_percentages=None):
+  def setup_categories(self, category_list, custom_percentages=None): #if categories are custom set up
     self.percentages = {}
     if custom_percentages is not None:
       for category, percent in custom_percentages.items():
@@ -58,18 +58,18 @@ class StudentBudget():
         self.percentages[category] = equal_percent
     self.recalculate_budgets()
 
-  def add_funds(self, amount):
+  def add_funds(self, amount): #for adding extra funds to balance
     self.balance += amount
     self.recalculate_budgets()
 
-  def recalculate_budgets(self):
+  def recalculate_budgets(self): #called whenever more money is added, just gets the money after rent, recalculates money per category
     self.category_budgets = {}
     living_money = self.get_living_balance()
     for category, percent in self.percentages.items():
       self.category_budgets[category] = living_money * percent
 
   def get_weekly_budget(self, category):
-    return self.category_budgets[category] / self.weeks
+    return self.category_budgets[category] / self.weeks #literally just calculates the weekly budget per category
 
   def add_custom_category(self, new_category):
     if new_category not in self.category_budgets:
@@ -108,7 +108,7 @@ def initial_setup(account):
     try:
       total_rent = float(rent_input)
       if total_rent < 0 or total_rent > account.balance:
-        print(f"Enter a value between £0 and £{account.balance:.2f}.")
+        print(f"Enter a value between £0 and £{account.balance:.2f}.") #input validation
       else:
         account.set_rent(total_rent)
         break
@@ -154,7 +154,7 @@ def initial_setup(account):
         if i == len(chosen_categories) - 1:
           pct = round(remaining_percent, 2)
           custom_percentages[cat] = pct / 100.0
-          print(f"{cat}: automatically assigned remaining {pct:g}%")
+          print(f"{cat}: automatically assigned remaining {pct:g}%") #since all categories are added before assigning percentages, the last category is automatically assigned the remaining percentage.
         else:
           while True:
             pct_input = input(f"{cat} (Remaining: {round(remaining_percent, 2):g}%): ")
